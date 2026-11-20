@@ -132,6 +132,6 @@ class Program
             acc.Print();
         }
 
-        Console.WriteLine("Готово, смотри файл account_1.txt рядом с .exe (bin/Debug/...)");
+        Console.WriteLine("Готово, смотри файл account_1.txt");
     }
 }
