@@ -1,5 +1,6 @@
 ﻿using System;
-using System.Collections; 
+using System.Collections;
+using System.IO; 
 
 enum AccountType
 {
@@ -9,26 +10,24 @@ enum AccountType
 
 class BankTransaction
 {
-    // readonly: значение задаётся только в конструкторе и больше не меняется
     public readonly DateTime Date;
     public readonly decimal Amount;
 
     public BankTransaction(decimal amount)
     {
-        Date = DateTime.Now; // текущая дата и время
-        Amount = amount;     // + пополнение, - снятие
+        Date = DateTime.Now;
+        Amount = amount;
     }
 }
 
-class BankAccount
+// IDisposable нужен, чтобы можно было использовать оператор using
+class BankAccount : IDisposable
 {
     private static int nextNumber = 1;
 
     private int accountNumber;
     private decimal balance;
     private AccountType type;
-
-    // Закрытая очередь проводок этого счёта
     private Queue transactions = new Queue();
 
     private static int GenerateNumber()
@@ -74,7 +73,6 @@ class BankAccount
             return false;
 
         balance += amount;
-        // Проводка создаётся после успешного изменения баланса
         transactions.Enqueue(new BankTransaction(amount));
         return true;
     }
@@ -85,7 +83,7 @@ class BankAccount
             return false;
 
         balance -= amount;
-        transactions.Enqueue(new BankTransaction(-amount)); // минус = снятие
+        transactions.Enqueue(new BankTransaction(-amount));
         return true;
     }
 
@@ -107,12 +105,18 @@ class BankAccount
             accountNumber, type, balance);
     }
 
-    // Нужен только чтобы проверить, что очередь наполняется.
-    // Очередь закрытая, снаружи её не увидеть, поэтому печатаем изнутри
-    public void PrintTransactions()
+    // Записывает проводки из очереди в файл
+    public void Dispose()
     {
+        StreamWriter writer = new StreamWriter("account_" + accountNumber + ".txt");
+
         foreach (BankTransaction t in transactions)
-            Console.WriteLine("{0}: {1}", t.Date, t.Amount);
+            writer.WriteLine("{0} {1}", t.Date, t.Amount);
+
+        writer.Close(); // закрываем файл, иначе данные могут не дописаться
+
+        // Сообщаем системе: метод завершения для этого объекта вызывать не нужно
+        GC.SuppressFinalize(this);
     }
 }
 
@@ -120,13 +124,14 @@ class Program
 {
     static void Main()
     {
-        BankAccount acc = new BankAccount(1000m, AccountType.Current);
+        // В конце блока using автоматически вызывается Dispose()
+        using (BankAccount acc = new BankAccount(1000m, AccountType.Current))
+        {
+            acc.Deposit(200m);
+            acc.Withdraw(50m);
+            acc.Print();
+        }
 
-        acc.Deposit(200m);
-        acc.Withdraw(50m);
-        acc.Withdraw(99999m); // не пройдёт, проводки не будет
-
-        acc.Print();
-        acc.PrintTransactions(); 
+        Console.WriteLine("Готово, смотри файл account_1.txt рядом с .exe (bin/Debug/...)");
     }
 }
