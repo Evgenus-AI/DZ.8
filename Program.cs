@@ -1,10 +1,23 @@
-﻿
-using System;
+﻿using System;
+using System.Collections; 
 
 enum AccountType
 {
     Current,
     Savings
+}
+
+class BankTransaction
+{
+    // readonly: значение задаётся только в конструкторе и больше не меняется
+    public readonly DateTime Date;
+    public readonly decimal Amount;
+
+    public BankTransaction(decimal amount)
+    {
+        Date = DateTime.Now; // текущая дата и время
+        Amount = amount;     // + пополнение, - снятие
+    }
 }
 
 class BankAccount
@@ -15,13 +28,14 @@ class BankAccount
     private decimal balance;
     private AccountType type;
 
-    // Генерация номера счета
+    // Закрытая очередь проводок этого счёта
+    private Queue transactions = new Queue();
+
     private static int GenerateNumber()
     {
         return nextNumber++;
     }
 
-    // Конструктор по умолчанию
     public BankAccount()
     {
         accountNumber = GenerateNumber();
@@ -29,7 +43,6 @@ class BankAccount
         type = AccountType.Current;
     }
 
-    // Конструктор для заполнения баланса
     public BankAccount(decimal balance)
     {
         accountNumber = GenerateNumber();
@@ -37,7 +50,6 @@ class BankAccount
         type = AccountType.Current;
     }
 
-    // Конструктор для заполнения типа счета
     public BankAccount(AccountType type)
     {
         accountNumber = GenerateNumber();
@@ -45,7 +57,6 @@ class BankAccount
         this.type = type;
     }
 
-    // Конструктор для заполнения баланса и типа счета
     public BankAccount(decimal balance, AccountType type)
     {
         accountNumber = GenerateNumber();
@@ -63,6 +74,8 @@ class BankAccount
             return false;
 
         balance += amount;
+        // Проводка создаётся после успешного изменения баланса
+        transactions.Enqueue(new BankTransaction(amount));
         return true;
     }
 
@@ -72,10 +85,10 @@ class BankAccount
             return false;
 
         balance -= amount;
+        transactions.Enqueue(new BankTransaction(-amount)); // минус = снятие
         return true;
     }
 
-    // Перевод с другого счета на текущий
     public bool Transfer(BankAccount from, decimal amount)
     {
         if (from == null)
@@ -88,11 +101,18 @@ class BankAccount
         return true;
     }
 
-    // Вывод информации о счете
     public void Print()
     {
         Console.WriteLine("Счёт №{0}, тип: {1}, баланс: {2}",
             accountNumber, type, balance);
+    }
+
+    // Нужен только чтобы проверить, что очередь наполняется.
+    // Очередь закрытая, снаружи её не увидеть, поэтому печатаем изнутри
+    public void PrintTransactions()
+    {
+        foreach (BankTransaction t in transactions)
+            Console.WriteLine("{0}: {1}", t.Date, t.Amount);
     }
 }
 
@@ -100,19 +120,13 @@ class Program
 {
     static void Main()
     {
-        // Создание счетов с помощью разных конструкторов
-        BankAccount acc1 = new BankAccount(1000m, AccountType.Current);
-        BankAccount acc2 = new BankAccount(500m, AccountType.Savings);
+        BankAccount acc = new BankAccount(1000m, AccountType.Current);
 
-        acc1.Print();
-        acc2.Print();
+        acc.Deposit(200m);
+        acc.Withdraw(50m);
+        acc.Withdraw(99999m); // не пройдёт, проводки не будет
 
-        Console.WriteLine("\nПеревод 300: " + acc2.Transfer(acc1, 300m));
-        acc1.Print();
-        acc2.Print();
-
-        Console.WriteLine("\nПеревод 5000: " + acc2.Transfer(acc1, 5000m));
-        acc1.Print();
-        acc2.Print();
+        acc.Print();
+        acc.PrintTransactions(); 
     }
 }
