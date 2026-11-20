@@ -1,122 +1,55 @@
 ﻿using System;
-using System.Collections;
-using System.IO; 
+using System.Collections.Generic;
 
-enum AccountType
+class Song
 {
-    Current,
-    Savings
-}
+    private string name;     
+    private string author;   
+    private Song prev;       
 
-class BankTransaction
-{
-    public readonly DateTime Date;
-    public readonly decimal Amount;
 
-    public BankTransaction(decimal amount)
+    public Song()
     {
-        Date = DateTime.Now;
-        Amount = amount;
-    }
-}
-
-// IDisposable нужен, чтобы можно было использовать оператор using
-class BankAccount : IDisposable
-{
-    private static int nextNumber = 1;
-
-    private int accountNumber;
-    private decimal balance;
-    private AccountType type;
-    private Queue transactions = new Queue();
-
-    private static int GenerateNumber()
-    {
-        return nextNumber++;
     }
 
-    public BankAccount()
+    // 1) название и автор, предыдущая песня = null
+    public Song(string name, string author)
     {
-        accountNumber = GenerateNumber();
-        balance = 0;
-        type = AccountType.Current;
+        this.name = name;
+        this.author = author;
+        this.prev = null;
     }
 
-    public BankAccount(decimal balance)
+    // 2) название, автор и предыдущая песня
+    public Song(string name, string author, Song prev)
     {
-        accountNumber = GenerateNumber();
-        this.balance = balance;
-        type = AccountType.Current;
+        this.name = name;
+        this.author = author;
+        this.prev = prev;
     }
 
-    public BankAccount(AccountType type)
+    public void SetName(string newName) { name = newName; }
+    public void SetAuthor(string newAuthor) { author = newAuthor; }
+    public void SetPrev(Song newPrev) { prev = newPrev; }
+    public Song GetPrev() { return prev; }
+
+    public string Title()
     {
-        accountNumber = GenerateNumber();
-        balance = 0;
-        this.type = type;
+        return name + " - " + author;
     }
 
-    public BankAccount(decimal balance, AccountType type)
+    public override bool Equals(object d)
     {
-        accountNumber = GenerateNumber();
-        this.balance = balance;
-        this.type = type;
-    }
-
-    public int GetAccountNumber() { return accountNumber; }
-    public decimal GetBalance() { return balance; }
-    public AccountType GetAccountType() { return type; }
-
-    public bool Deposit(decimal amount)
-    {
-        if (amount <= 0)
+        Song other = d as Song;
+        if (other == null)
             return false;
 
-        balance += amount;
-        transactions.Enqueue(new BankTransaction(amount));
-        return true;
+        return name == other.name && author == other.author;
     }
 
-    public bool Withdraw(decimal amount)
+    public override int GetHashCode()
     {
-        if (amount <= 0 || amount > balance)
-            return false;
-
-        balance -= amount;
-        transactions.Enqueue(new BankTransaction(-amount));
-        return true;
-    }
-
-    public bool Transfer(BankAccount from, decimal amount)
-    {
-        if (from == null)
-            return false;
-
-        if (!from.Withdraw(amount))
-            return false;
-
-        Deposit(amount);
-        return true;
-    }
-
-    public void Print()
-    {
-        Console.WriteLine("Счёт №{0}, тип: {1}, баланс: {2}",
-            accountNumber, type, balance);
-    }
-
-    // Записывает проводки из очереди в файл
-    public void Dispose()
-    {
-        StreamWriter writer = new StreamWriter("account_" + accountNumber + ".txt");
-
-        foreach (BankTransaction t in transactions)
-            writer.WriteLine("{0} {1}", t.Date, t.Amount);
-
-        writer.Close(); // закрываем файл, иначе данные могут не дописаться
-
-        // Сообщаем системе: метод завершения для этого объекта вызывать не нужно
-        GC.SuppressFinalize(this);
+        return Title().GetHashCode();
     }
 }
 
@@ -124,14 +57,25 @@ class Program
 {
     static void Main()
     {
-        // В конце блока using автоматически вызывается Dispose()
-        using (BankAccount acc = new BankAccount(1000m, AccountType.Current))
-        {
-            acc.Deposit(200m);
-            acc.Withdraw(50m);
-            acc.Print();
-        }
+ 
+        Song mySong = new Song();
+        mySong.SetName("Bohemian Rhapsody");
+        mySong.SetAuthor("Queen");
 
-        Console.WriteLine("Готово, смотри файл account_1.txt рядом с .exe (bin/Debug/...)");
+        // Конструктор 1: название и автор, prev = null
+        Song s2 = new Song("Yesterday", "The Beatles");
+
+        // Конструктор 2: название, автор и предыдущая песня
+        Song s3 = new Song("Smoke on the Water", "Deep Purple", s2);
+        Song s4 = new Song("Numb", "Linkin Park", s3);
+
+        List<Song> songs = new List<Song> { mySong, s2, s3, s4 };
+
+        foreach (Song song in songs)
+        {
+            Song p = song.GetPrev();
+            string prevText = (p == null) ? "нет" : p.Title();
+            Console.WriteLine($"{song.Title()} (предыдущая: {prevText})");
+        }
     }
 }
